@@ -8,8 +8,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 
 <style>
-
-/* RESET */
 *{
     margin:0;
     padding:0;
@@ -29,7 +27,6 @@ body{
     overflow:hidden;
 }
 
-/* MAIN CARD */
 .wrapper{
     width:950px;
     height:560px;
@@ -45,7 +42,6 @@ body{
     animation:fadeUp 0.9s ease;
 }
 
-/* animation */
 @keyframes fadeUp{
     from{
         opacity:0;
@@ -57,7 +53,6 @@ body{
     }
 }
 
-/* LEFT */
 .left{
     flex:1;
     background:linear-gradient(160deg,#1e3a8a,#2563eb 60%,#3b82f6);
@@ -70,7 +65,6 @@ body{
     overflow:hidden;
 }
 
-/* Decorative floating light */
 .left::before{
     content:"";
     position:absolute;
@@ -95,7 +89,6 @@ body{
     filter:blur(90px);
 }
 
-/* Logo */
 .logo-box{
     display:flex;
     align-items:center;
@@ -140,7 +133,6 @@ body{
     z-index:2;
 }
 
-/* RIGHT */
 .right{
     flex:1;
     padding:100px 90px;
@@ -153,8 +145,7 @@ body{
     font-size:28px;
     font-weight:800;
     color:#0f172a;
-    margin-bottom:50px;
-    position:relative;
+    margin-bottom:30px;
 }
 
 /* FORM */
@@ -179,7 +170,6 @@ input:focus{
     transform:translateY(-2px);
 }
 
-/* BUTTON */
 button{
     width:100%;
     padding:18px;
@@ -205,9 +195,11 @@ button:active{
 
 /* ERROR */
 .error-message{
-    margin-top:18px;
+    margin-bottom:25px;
+    margin-top:-10px;
     font-size:14px;
     color:#dc2626;
+    text-align:center;
 }
 
 </style>
@@ -216,7 +208,6 @@ button:active{
 
 <div class="wrapper">
 
-    <!-- LEFT -->
     <div class="left">
 
         <div class="logo-box">
@@ -226,16 +217,22 @@ button:active{
 
     </div>
 
-    <!-- RIGHT -->
     <div class="right">
 
         <h2>Login Smart Parking</h2>
+        @if ($errors->any())
+        <p class="error-message">{{ $errors->first() }}</p>
+        @endif
+
+        @if(session('error'))
+        <p class="error-message">{{ session('error') }}</p>
+        @endif
 
         <form method="POST" action="/login">
             @csrf
-
+            
             <div class="form-group">
-                <input type="email" name="email" placeholder="Email address" required>
+                <input type="email" name="email" placeholder="Email" required>
             </div>
 
             <div class="form-group">
@@ -244,10 +241,6 @@ button:active{
 
             <button type="submit">Login</button>
         </form>
-
-        @if(session('error'))
-            <p class="error-message">{{ session('error') }}</p>
-        @endif
 
     </div>
 

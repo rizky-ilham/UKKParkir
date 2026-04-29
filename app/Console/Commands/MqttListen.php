@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
@@ -9,42 +10,41 @@ use App\Models\Transaksi;
 class MqttListen extends Command
 {
     protected $signature = 'mqtt:listen';
-    protected $description = 'Listen MQTT HiveMQ';
+    protected $description = 'Listen MQTT Broker';
 
     public function handle()
     {
-        $server   = '83bb60eecf0c48b687e94b9e621d8972.s1.eu.hivemq.cloud';
-        $port     =  8883;
-        $username = 'TestApi';
-        $password = 'Bandung123_';
+
+        $server   = 'broker.hivemq.com';
+        $port     =  1883;
         $clientId = 'laravel-smart-' . uniqid();
 
         $mqtt = new MqttClient($server, $port, $clientId);
 
-        $connectionSettings = (new ConnectionSettings)
-            ->setUsername($username)
-            ->setPassword($password)
-            ->setUseTls(true)
-            ->setKeepAliveInterval(60);
+        $settings = new ConnectionSettings();
 
-        $this->info("Connecting to HiveMQ...");
-        $mqtt->connect($connectionSettings, true);
-        $this->info("Connected. Listening...");
+        $this->info("Connecting MQTT...");
+        $mqtt->connect($settings, true);
+        $this->info("MQTT Connected. Listening...");
 
         /*
-        ======================================
-        ENTRY RFID
-        ======================================
+        ================= ENTRY =================
         */
+
         $mqtt->subscribe('parking/rizky/entry/rfid', function ($topic, $message) use ($mqtt) {
 
-            $card = trim($message);
-            echo "ENTRY: [$card]\n";
+            // decode JSON dari MQTT
+            $data = json_decode($message, true);
 
-            if (!$card) {
-                echo "CARD ID KOSONG\n";
+            if (!$data || !isset($data['rfid'])) {
+                echo $data;
+                echo "RFID tidak valid\n";
                 return;
             }
+
+            $card = trim($data['rfid']);
+
+            echo "ENTRY RFID: $card\n";
 
             $cek = Transaksi::where('card_id', $card)
                 ->where('status', 'IN')
@@ -60,37 +60,41 @@ class MqttListen extends Command
 
                 echo "CHECK-IN BERHASIL\n";
 
-                // LCD
+                // LCD Welcome
                 $mqtt->publish('parking/rizky/lcd', 'Selamat Datang Silakan Masuk', 0);
 
-                // Servo OPEN
+                // OPEN SERVO ENTRY
                 $mqtt->publish('parking/rizky/entry/servo', 'open', 0);
 
                 sleep(3);
 
-                // Servo CLOSE
+                // CLOSE SERVO
                 $mqtt->publish('parking/rizky/entry/servo', 'close', 0);
 
             } else {
-                echo "KENDARAAN SUDAH PARKIR\n";
+
+                echo "Kendaraan sudah parkir\n";
             }
 
         }, 0);
 
+
         /*
-        ======================================
-        EXIT RFID (PAKAI MENIT)
-        ======================================
+        ================= EXIT =================
         */
+
         $mqtt->subscribe('parking/rizky/exit/rfid', function ($topic, $message) use ($mqtt) {
 
-            $card = trim($message);
-            echo "EXIT: [$card]\n";
+            $data = json_decode($message, true);
 
-            if (!$card) {
-                echo "CARD ID KOSONG\n";
+            if (!$data || !isset($data['rfid'])) {
+                echo "RFID tidak valid\n";
                 return;
             }
+
+            $card = trim($data['rfid']);
+
+            echo "EXIT RFID: $card\n";
 
             $transaksi = Transaksi::where('card_id', $card)
                 ->where('status', 'IN')
@@ -99,44 +103,30 @@ class MqttListen extends Command
 
             if ($transaksi) {
 
-                $checkin = $transaksi->checkin_time;
-                $now = now();
+                $seconds = $transaksi->checkin_time->diffInSeconds(now());
 
-                $seconds = $checkin->diffInSeconds($now);
                 $minutes = ceil($seconds / 60);
                 if ($minutes <= 0) $minutes = 1;
 
                 $fee = $minutes * 2000;
 
                 $transaksi->update([
-                    'checkout_time' => $now,
+                    'checkout_time' => now(),
                     'duration' => $minutes,
                     'fee' => $fee,
                     'status' => 'OUT'
                 ]);
 
                 echo "CHECK-OUT BERHASIL\n";
-                echo "Durasi: $minutes menit\n";
-                echo "Biaya: Rp $fee\n";
+                echo "Durasi : $minutes menit\n";
+                echo "Biaya : Rp $fee\n";
 
-                // LCD tampilkan total biaya
-                $mqtt->publish('parking/rizky/lcd', "Total Biaya: Rp$fee", 0);
-
-                // Servo OPEN
-                $mqtt->publish('parking/rizky/exit/servo', 'open', 0);
-
-                sleep(3);
-
-                // LCD terima kasih
-                $mqtt->publish('parking/rizky/lcd', "Terima Kasih Selamat Jalan", 0);
-
-                sleep(2);
-
-                // Servo CLOSE
-                $mqtt->publish('parking/rizky/exit/servo', 'close', 0);
+                // tampilkan biaya di LCD
+                $mqtt->publish('parking/rizky/lcd', "Total Biaya: Rp $fee", 0);
 
             } else {
-                echo "DATA TIDAK DITEMUKAN / SUDAH OUT\n";
+
+                echo "DATA TIDAK DITEMUKAN ATAU SUDAH OUT\n";
             }
 
         }, 0);
